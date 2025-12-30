@@ -1,0 +1,24 @@
+# Docker Compose configuration WITHOUT PostgreSQL container
+# Use this when you want to use your local PostgreSQL installation
+# Usage: docker-compose -f docker-compose-no-db.yml up -d
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: jaga_lingkungan_backend
+    environment:
+      DB_HOST: host.docker.internal  # Points to host machine's localhost
+      DB_PORT: 5432                   # Your local PostgreSQL port
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_NAME: jaga_lingkungan
+      DB_SSLMODE: disable
+      PORT: 8080
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./backend/uploads:/app/uploads
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
