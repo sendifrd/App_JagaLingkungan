@@ -25,6 +25,17 @@ class _UpdateTaskStatusScreenState extends State<UpdateTaskStatusScreen> {
   final ImagePicker _picker = ImagePicker();
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.report.progress != null) {
+      _progress = widget.report.progress! / 100.0;
+    }
+    if (widget.report.feedback != null) {
+      _notesController.text = widget.report.feedback!;
+    }
+  }
+
+  @override
   void dispose() {
     _notesController.dispose();
     super.dispose();
@@ -124,11 +135,11 @@ class _UpdateTaskStatusScreenState extends State<UpdateTaskStatusScreen> {
   void _saveUpdate() {
     if (_formKey.currentState!.validate()) {
       // Determine new status based on progress
-      String newStatus = 'Pending';
+      // Default to 'Diproses' because if an officer is updating it, it is being processed.
+      // Never revert to 'Pending'.
+      String newStatus = 'Diproses';
       if (_progress >= 1.0) {
         newStatus = 'Selesai';
-      } else if (_progress > 0) {
-        newStatus = 'Diproses';
       }
 
       showDialog(
@@ -176,12 +187,22 @@ class _UpdateTaskStatusScreenState extends State<UpdateTaskStatusScreen> {
                 final token =
                     Provider.of<AuthProvider>(context, listen: false).token;
                 if (token != null) {
-                  // TODO: Upload image first if selected, then get URL
                   String? evidenceUrl;
                   if (_selectedImage != null) {
-                    // For now, we'll use a placeholder
-                    // In production, upload to server first
-                    evidenceUrl = 'uploaded_image_url';
+                    evidenceUrl = await Provider.of<ReportProvider>(context, listen: false)
+                        .uploadFile(token, _selectedImage!);
+                    
+                    if (evidenceUrl == null) {
+                         if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text("Gagal mengupload bukti foto"),
+                              backgroundColor: Colors.red,
+                            ),
+                          );
+                        }
+                        return;
+                    }
                   }
 
                   final success =
@@ -196,40 +217,26 @@ class _UpdateTaskStatusScreenState extends State<UpdateTaskStatusScreen> {
                   );
 
                   if (success) {
-                    Navigator.pop(context); // Close update screen
-
-                    // Navigate to appropriate screen based on status
-                    if (newStatus == 'Diproses') {
-                      Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const InProgressTasksScreen(),
-                        ),
-                      );
-                    } else if (newStatus == 'Selesai') {
-                      Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => const CompletedTasksScreen(),
+                    if (mounted) {
+                      Navigator.pop(context, true); // Return success to previous screen
+                      
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content:
+                              Text("Status berhasil diupdate ke: $newStatus"),
+                          backgroundColor: Colors.green,
                         ),
                       );
                     }
-
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content:
-                            Text("Status berhasil diupdate ke: $newStatus"),
-                        backgroundColor: Colors.green,
-                      ),
-                    );
                   } else {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content:
-                            Text("Gagal mengupdate status. Silakan coba lagi."),
-                        backgroundColor: Colors.red,
-                      ),
-                    );
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text("Gagal mengupdate status"),
+                          backgroundColor: Colors.red,
+                        ),
+                      );
+                    }
                   }
                 }
               },
@@ -251,8 +258,13 @@ class _UpdateTaskStatusScreenState extends State<UpdateTaskStatusScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Update Status Tugas"),
+        title: const Text(
+          "Update Status Tugas",
+          style: TextStyle(
+              color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+        ),
         backgroundColor: Colors.blue,
+        foregroundColor: Colors.white,
         elevation: 0,
       ),
       body: SingleChildScrollView(
@@ -416,6 +428,45 @@ class _UpdateTaskStatusScreenState extends State<UpdateTaskStatusScreen> {
                         icon: const Icon(Icons.close),
                         style: IconButton.styleFrom(
                           backgroundColor: Colors.red,
+                          foregroundColor: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              else if (widget.report.evidenceImage != null &&
+                  widget.report.evidenceImage!.isNotEmpty)
+                Stack(
+                  children: [
+                    Container(
+                      width: double.infinity,
+                      height: 200,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(12),
+                        color: Colors.grey[200],
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: Image.network(
+                          widget.report.evidenceImage!.startsWith('http')
+                              ? widget.report.evidenceImage!
+                              : 'http://localhost:8080${widget.report.evidenceImage}',
+                          fit: BoxFit.cover,
+                          errorBuilder: (context, error, stackTrace) =>
+                              const Center(
+                                  child: Icon(Icons.broken_image,
+                                      size: 50, color: Colors.grey)),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 8,
+                      right: 8,
+                      child: IconButton(
+                        onPressed: _showImageSourceDialog,
+                        icon: const Icon(Icons.edit),
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.blue,
                           foregroundColor: Colors.white,
                         ),
                       ),

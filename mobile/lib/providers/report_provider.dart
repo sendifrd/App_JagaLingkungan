@@ -1,10 +1,12 @@
+import 'dart:io';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../models/models.dart';
+import '../config/api_config.dart';
 
 class ReportProvider with ChangeNotifier {
-  final String baseUrl = "http://localhost:8080/api";
+  final String baseUrl = ApiConfig.baseUrl;
   List<Report> _reports = [];
 
   List<Report> get reports => _reports;
@@ -30,22 +32,27 @@ class ReportProvider with ChangeNotifier {
   }
 
   Future<bool> createReport(String token, String title, String description,
-      String category, String location) async {
+      String category, String location, {String? imageUrl, double? latitude, double? longitude}) async {
     try {
+      final Map<String, dynamic> body = {
+        'title': title,
+        'description': description,
+        'category': category,
+        'location_address': location,
+      };
+      if (imageUrl != null) body['image_url'] = imageUrl;
+      if (latitude != null) body['latitude'] = latitude;
+      if (longitude != null) body['longitude'] = longitude;
+      
       final response = await http.post(
         Uri.parse('$baseUrl/reports'),
         headers: {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer $token',
         },
-        body: jsonEncode({
-          'title': title,
-          'description': description,
-          'category': category,
-          'location_address': location,
-        }),
+        body: jsonEncode(body),
       );
-      if (response.statusCode == 200) {
+      if (response.statusCode == 200 || response.statusCode == 201) {
         await fetchReports(token); // Refresh list
         return true;
       }
@@ -53,6 +60,30 @@ class ReportProvider with ChangeNotifier {
     } catch (e) {
       print(e);
       return false;
+    }
+  }
+
+  // Upload file
+  Future<String?> uploadFile(String token, File file) async {
+    try {
+      var request = http.MultipartRequest('POST', Uri.parse('$baseUrl/upload'));
+      request.headers['Authorization'] = 'Bearer $token';
+      request.files.add(await http.MultipartFile.fromPath('file', file.path));
+
+      var streamedResponse = await request.send();
+      var response = await http.Response.fromStream(streamedResponse);
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        // Backend returns: {"url": "/uploads/filename.jpg"}
+        // Construct absolute URL using baseUrl domain
+        final rootUrl = baseUrl.replaceAll('/api', '');
+        return '$rootUrl${data['url']}';
+      }
+      return null;
+    } catch (e) {
+      print('Error uploading file: $e');
+      return null;
     }
   }
 

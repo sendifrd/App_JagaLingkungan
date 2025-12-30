@@ -3,8 +3,12 @@ import 'package:provider/provider.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:geocoding/geocoding.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:http/http.dart' as http;
 import 'dart:io';
+import 'dart:convert';
+import '../../config/api_config.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/report_provider.dart';
 import '../../utils/navigation_helper.dart';
@@ -29,6 +33,7 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
   final MapController _mapController = MapController();
   LatLng _currentPosition = const LatLng(-6.2088, 106.8456); // Default Jakarta
   bool _isLocationFetched = false;
+  String _addressName = "Mengambil lokasi...";
 
   final List<Map<String, dynamic>> _categories = [
     {"name": "Sampah", "icon": Icons.delete_outline},
@@ -206,6 +211,9 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
         _isLocationFetched = true;
       });
       _mapController.move(_currentPosition, 15);
+      
+      // Get address name from coordinates
+      await _updateAddressFromCoordinates(_currentPosition);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -228,19 +236,71 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
     }
   }
 
+  Future<void> _updateAddressFromCoordinates(LatLng position) async {
+    try {
+      List<Placemark> placemarks = await placemarkFromCoordinates(
+        position.latitude,
+        position.longitude,
+      );
+      if (placemarks.isNotEmpty) {
+        final place = placemarks.first;
+        setState(() {
+          _addressName = [
+            place.street,
+            place.subLocality,
+            place.locality,
+            place.subAdministrativeArea,
+          ].where((e) => e != null && e.isNotEmpty).join(', ');
+          if (_addressName.isEmpty) {
+            _addressName = "${position.latitude.toStringAsFixed(4)}, ${position.longitude.toStringAsFixed(4)}";
+          }
+        });
+      }
+    } catch (e) {
+      debugPrint('Geocoding error: $e');
+      setState(() {
+        _addressName = "${position.latitude.toStringAsFixed(4)}, ${position.longitude.toStringAsFixed(4)}";
+      });
+    }
+  }
+
   void _submit() async {
     setState(() => _isLoading = true);
     final token = Provider.of<AuthProvider>(context, listen: false).token;
     if (token != null) {
-      final locationString =
-          "${_currentPosition.latitude}, ${_currentPosition.longitude}";
+      String? imageUrl;
+      
+      // Upload image first if selected
+      if (_selectedImage != null) {
+        try {
+          final uploadUrl = Uri.parse('${ApiConfig.baseUrl}/upload');
+          final request = http.MultipartRequest('POST', uploadUrl);
+          request.headers['Authorization'] = 'Bearer $token';
+          request.files.add(await http.MultipartFile.fromPath('file', _selectedImage!.path));
+          
+          final streamedResponse = await request.send();
+          final response = await http.Response.fromStream(streamedResponse);
+          
+          if (response.statusCode == 200) {
+            final data = jsonDecode(response.body);
+            // Build full URL for the image
+            imageUrl = '${ApiConfig.baseUrl.replaceAll('/api', '')}${data['url']}';
+          }
+        } catch (e) {
+          debugPrint('Error uploading image: $e');
+        }
+      }
+      
       final success = await Provider.of<ReportProvider>(context, listen: false)
           .createReport(
         token,
         "Laporan $_selectedCategory",
         _descController.text,
         _selectedCategory,
-        locationString,
+        _addressName,
+        imageUrl: imageUrl,
+        latitude: _currentPosition.latitude,
+        longitude: _currentPosition.longitude,
       );
       if (success) {
         if (mounted) Navigator.pop(context);
@@ -383,7 +443,7 @@ class _CreateReportScreenState extends State<CreateReportScreen> {
                       TileLayer(
                         urlTemplate:
                             'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        userAgentPackageName: 'com.example.app',
+                        userAgentPackageName: 'com.jagalingkungan.app',
                       ),
                       MarkerLayer(
                         markers: [

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
+import '../../providers/report_provider.dart';
 import '../report/create_report_screen.dart';
 import '../report/report_list_screen.dart';
 import '../education/education_screen.dart';
@@ -16,6 +18,8 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _currentIndex = 0;
+  DateTime? currentBackPressTime;
+
 
   final List<Widget> _pages = [
     const DashboardTab(),
@@ -26,37 +30,58 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      extendBody: true, // For transparency if needed, but white bg is fine
-      body: _pages[_currentIndex],
-      floatingActionButton: FloatingActionButton(
-        onPressed: () {
-          Navigator.push(context,
-              MaterialPageRoute(builder: (_) => const CreateReportScreen()));
-        },
-        backgroundColor: const Color(0xFF2E7D32),
-        shape: const CircleBorder(),
-        child: const Icon(Icons.add, color: Colors.white, size: 30),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      bottomNavigationBar: BottomNavigationBar(
-        currentIndex: _currentIndex,
-        selectedItemColor: const Color(0xFF2E7D32),
-        unselectedItemColor: Colors.grey,
-        showUnselectedLabels: true,
-        type: BottomNavigationBarType.fixed,
-        onTap: (val) => setState(() => _currentIndex = val),
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.map_outlined),
-              label: 'Map'), // Using Map icon as per image
-          BottomNavigationBarItem(
-              icon: Icon(Icons.menu_book_outlined),
-              label: 'Education'), // Placeholder logic
-          BottomNavigationBarItem(
-              icon: Icon(Icons.person_outline), label: 'Profile'),
-        ],
+
+
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) async {
+        if (didPop) return;
+        DateTime now = DateTime.now();
+        if (currentBackPressTime == null ||
+            now.difference(currentBackPressTime!) > const Duration(seconds: 2)) {
+          currentBackPressTime = now;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Tekan sekali lagi untuk keluar'),
+              duration: Duration(seconds: 2),
+            ),
+          );
+        } else {
+          SystemNavigator.pop();
+        }
+      },
+      child: Scaffold(
+        extendBody: true, // For transparency if needed, but white bg is fine
+        body: _pages[_currentIndex],
+        floatingActionButton: FloatingActionButton(
+          onPressed: () {
+            Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const CreateReportScreen()));
+          },
+          backgroundColor: const Color(0xFF2E7D32),
+          shape: const CircleBorder(),
+          child: const Icon(Icons.add, color: Colors.white, size: 30),
+        ),
+        floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
+        bottomNavigationBar: BottomNavigationBar(
+          currentIndex: _currentIndex,
+          selectedItemColor: const Color(0xFF2E7D32),
+          unselectedItemColor: Colors.grey,
+          showUnselectedLabels: true,
+          type: BottomNavigationBarType.fixed,
+          onTap: (val) => setState(() => _currentIndex = val),
+          items: const [
+            BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
+            BottomNavigationBarItem(
+                icon: Icon(Icons.map_outlined),
+                label: 'Map'), // Using Map icon as per image
+            BottomNavigationBarItem(
+                icon: Icon(Icons.menu_book_outlined),
+                label: 'Education'), // Placeholder logic
+            BottomNavigationBarItem(
+                icon: Icon(Icons.person_outline), label: 'Profile'),
+          ],
+        ),
       ),
     );
   }
@@ -70,6 +95,17 @@ class DashboardTab extends StatefulWidget {
 }
 
 class _DashboardTabState extends State<DashboardTab> {
+  @override
+  void initState() {
+    super.initState();
+    // Fetch reports when dashboard loads
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final token = Provider.of<AuthProvider>(context, listen: false).token;
+      if (token != null) {
+        Provider.of<ReportProvider>(context, listen: false).fetchReports(token);
+      }
+    });
+  }
   @override
   Widget build(BuildContext context) {
     final user = Provider.of<AuthProvider>(context).user;
@@ -154,15 +190,24 @@ class _DashboardTabState extends State<DashboardTab> {
                   const SizedBox(height: 16),
 
                   // Stats Row
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      _buildStatItem("12", "Terkirim", Colors.orange),
-                      _buildVerticalDivider(),
-                      _buildStatItem("5", "Proses", Colors.blue),
-                      _buildVerticalDivider(),
-                      _buildStatItem("7", "Selesai", Colors.green),
-                    ],
+                  Consumer<ReportProvider>(
+                    builder: (context, reportProvider, child) {
+                      final reports = reportProvider.reports;
+                      final pending = reports.where((r) => r.status == "Pending" || r.status == "Approved").length;
+                      final inProgress = reports.where((r) => r.status == "Diproses").length;
+                      final done = reports.where((r) => r.status == "Selesai").length;
+                      
+                      return Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        children: [
+                          _buildStatItem("$pending", "Terkirim", Colors.orange),
+                          _buildVerticalDivider(),
+                          _buildStatItem("$inProgress", "Proses", Colors.blue),
+                          _buildVerticalDivider(),
+                          _buildStatItem("$done", "Selesai", Colors.green),
+                        ],
+                      );
+                    },
                   ),
 
                   const SizedBox(height: 20),
@@ -349,11 +394,35 @@ class ProfileTab extends StatelessWidget {
               height: 30), // Add spacing between profile info and logout button
           ElevatedButton(
             onPressed: () {
-              Provider.of<AuthProvider>(context, listen: false).logout();
-              Navigator.pushReplacementNamed(context, '/login');
+              showDialog(
+                context: context,
+                builder: (context) => AlertDialog(
+                  title: const Text('Logout'),
+                  content: const Text('Apakah Anda yakin ingin keluar?'),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('Batal'),
+                    ),
+                    ElevatedButton(
+                      onPressed: () {
+                        Navigator.pop(context); // Close dialog
+                        Provider.of<AuthProvider>(context, listen: false).logout();
+                        Navigator.pushNamedAndRemoveUntil(
+                            context, '/welcome', (route) => false);
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.red,
+                        foregroundColor: Colors.white,
+                      ),
+                      child: const Text('Logout'),
+                    ),
+                  ],
+                ),
+              );
             },
             style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text("Logout"),
+            child: const Text("Logout", style: TextStyle(color: Colors.white)),
           )
         ],
       ),

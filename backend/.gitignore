@@ -15,7 +15,9 @@
 *.so
 *.dylib
 api
-main
+/main
+bin/
+!cmd/
 
 # Test binary, built with `go test -c`
 *.test

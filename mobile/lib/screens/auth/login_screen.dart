@@ -33,11 +33,11 @@ class _LoginScreenState extends State<LoginScreen> {
         final role =
             Provider.of<AuthProvider>(context, listen: false).user?.role;
         if (role == 'admin') {
-          Navigator.pushReplacementNamed(context, '/home-admin');
+          Navigator.pushNamedAndRemoveUntil(context, '/home-admin', (route) => false);
         } else if (role == 'officer') {
-          Navigator.pushReplacementNamed(context, '/home-officer');
+          Navigator.pushNamedAndRemoveUntil(context, '/home-officer', (route) => false);
         } else {
-          Navigator.pushReplacementNamed(context, '/home'); // Citizen default
+          Navigator.pushNamedAndRemoveUntil(context, '/home', (route) => false); // Citizen default
         }
       }
     } else {
@@ -57,7 +57,13 @@ class _LoginScreenState extends State<LoginScreen> {
         backgroundColor: Colors.transparent,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () {
+            if (Navigator.canPop(context)) {
+              Navigator.pop(context);
+            } else {
+              Navigator.pushReplacementNamed(context, '/welcome');
+            }
+          },
         ),
       ),
       body: SafeArea(

@@ -28,8 +28,13 @@ class _InProgressTasksScreenState extends State<InProgressTasksScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Tugas Sedang Dikerjakan"),
+        title: const Text(
+          "Tugas Sedang Dikerjakan",
+          style: TextStyle(
+              color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+        ),
         backgroundColor: Colors.blue,
+        foregroundColor: Colors.white,
         elevation: 0,
       ),
       body: Consumer<ReportProvider>(
@@ -240,14 +245,24 @@ class _InProgressTasksScreenState extends State<InProgressTasksScreen> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
-              onPressed: () {
-                Navigator.push(
+              onPressed: () async {
+                final result = await Navigator.push(
                   context,
                   MaterialPageRoute(
                     builder: (context) =>
                         UpdateTaskStatusScreen(report: report),
                   ),
                 );
+                
+                if (result == true) {
+                  // Refresh reports
+                  if (context.mounted) {
+                     final token = Provider.of<AuthProvider>(context, listen: false).token;
+                     if (token != null) {
+                       Provider.of<ReportProvider>(context, listen: false).fetchReports(token);
+                     }
+                  }
+                }
               },
               icon: const Icon(Icons.edit, size: 18),
               label: const Text("Update Status"),

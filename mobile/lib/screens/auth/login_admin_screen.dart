@@ -29,7 +29,7 @@ class _LoginAdminScreenState extends State<LoginAdminScreen> {
         final role =
             Provider.of<AuthProvider>(context, listen: false).user?.role;
         if (role == 'admin') {
-          Navigator.pushReplacementNamed(context, '/home-admin');
+          Navigator.pushNamedAndRemoveUntil(context, '/home-admin', (route) => false);
         } else {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
               content: Text('Akses ditolak. Bukan akun admin.')));
