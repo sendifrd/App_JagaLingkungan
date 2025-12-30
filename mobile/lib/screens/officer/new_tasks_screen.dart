@@ -27,8 +27,13 @@ class _NewTasksScreenState extends State<NewTasksScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Tugas Baru (Disetujui Admin)"),
+        title: const Text(
+          "Tugas Baru (Disetujui Admin)",
+          style: TextStyle(
+              color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+        ),
         backgroundColor: Colors.orange,
+        foregroundColor: Colors.white,
         elevation: 0,
       ),
       body: Consumer<ReportProvider>(

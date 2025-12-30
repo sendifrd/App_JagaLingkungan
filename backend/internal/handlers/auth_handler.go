@@ -116,6 +116,7 @@ func (h *AuthHandler) Login(c *gin.Context) {
 		"role":  user.Role,
 		"name":  user.Name,
 		"id":    user.ID,
+		"phone": user.Phone,
 	})
 }
 

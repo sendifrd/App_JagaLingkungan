@@ -29,7 +29,7 @@ class _LoginOfficerScreenState extends State<LoginOfficerScreen> {
         final role =
             Provider.of<AuthProvider>(context, listen: false).user?.role;
         if (role == 'officer') {
-          Navigator.pushReplacementNamed(context, '/home-officer');
+          Navigator.pushNamedAndRemoveUntil(context, '/home-officer', (route) => false);
         } else {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
               content: Text('Akses ditolak. Bukan akun petugas.')));

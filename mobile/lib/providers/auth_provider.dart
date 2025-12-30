@@ -3,14 +3,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import '../models/models.dart';
+import '../config/api_config.dart';
+
+import 'package:shared_preferences/shared_preferences.dart';
 
 class AuthProvider with ChangeNotifier {
-  // Use 10.0.2.2 for Android emulator to access localhost
-  // Use localhost for iOS simulator or Web
-  // Ideally this is configurable. Assuming Android Emulator for now -> 10.0.2.2
-  // Or assuming iOS Simulator -> localhost
-  // Let's use localhost:8080 and ask user to use appropriate one or 'flutter run -d chrome' which works with localhost
-  final String baseUrl = "http://localhost:8080/api";
+  final String baseUrl = ApiConfig.baseUrl;
 
   String? _token;
   User? _user;
@@ -34,8 +32,10 @@ class AuthProvider with ChangeNotifier {
             id: data['id'],
             name: data['name'],
             email: email,
-            role: data['role']);
+            role: data['role'],
+            phone: data['phone']);
 
+        await _saveToPrefs();
         notifyListeners();
         return true;
       }
@@ -67,7 +67,7 @@ class AuthProvider with ChangeNotifier {
   }
 
   Future<bool> updateProfile(String name, String phone) async {
-    final url = Uri.parse('$baseUrl/users/profile');
+    final url = Uri.parse('$baseUrl/profile');
     try {
       final response = await http.put(
         url,
@@ -82,6 +82,7 @@ class AuthProvider with ChangeNotifier {
         if (_user != null) {
           _user!.name = name;
           _user!.phone = phone;
+          await _saveToPrefs(); // Update stored user data
           notifyListeners();
         }
         return true;
@@ -93,9 +94,49 @@ class AuthProvider with ChangeNotifier {
     }
   }
 
-  void logout() {
+  Future<void> _saveToPrefs() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (_token != null) {
+      await prefs.setString('token', _token!);
+    }
+    if (_user != null) {
+      final userData = json.encode({
+        'id': _user!.id,
+        'name': _user!.name,
+        'email': _user!.email,
+        'role': _user!.role,
+        'phone': _user!.phone,
+      });
+      await prefs.setString('userData', userData);
+    }
+  }
+
+  Future<bool> tryAutoLogin() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!prefs.containsKey('token')) return false;
+
+    _token = prefs.getString('token');
+    final userDataString = prefs.getString('userData');
+    if (userDataString != null) {
+      final userData = json.decode(userDataString);
+      _user = User(
+        id: userData['id'],
+        name: userData['name'],
+        email: userData['email'],
+        role: userData['role'],
+        phone: userData['phone'],
+      );
+      notifyListeners();
+      return true;
+    }
+    return false;
+  }
+
+  Future<void> logout() async {
     _token = null;
     _user = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.clear();
     notifyListeners();
   }
 }

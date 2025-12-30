@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/report_provider.dart';
+import '../../config/api_config.dart';
 import '../../models/models.dart';
 
 class AllReportsScreen extends StatefulWidget {
@@ -43,7 +44,11 @@ class _AllReportsScreenState extends State<AllReportsScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Semua Laporan Warga"),
+        title: const Text(
+          "Semua Laporan Warga",
+          style: TextStyle(
+              color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+        ),
         backgroundColor: Colors.orange,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -440,6 +445,47 @@ class _AllReportsScreenState extends State<AllReportsScreen>
                   'Telepon Pelapor',
                   report.user?.phone ?? '-',
                 ),
+                
+                // Report Image
+                if (report.imageUrl != null && report.imageUrl!.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  const Text("Foto Laporan", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.grey)),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.network(
+                      report.imageUrl!.startsWith('http')
+                          ? report.imageUrl!
+                          : 'http://localhost:8080${report.imageUrl}',
+                      height: 200,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          Container(height: 200, color: Colors.grey[200], child: const Icon(Icons.broken_image)),
+                    ),
+                  ),
+                ],
+
+                // Evidence Image
+                if (report.evidenceImage != null && report.evidenceImage!.isNotEmpty) ...[
+                  const SizedBox(height: 20),
+                  const Text("Bukti Pengerjaan", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: Colors.grey)),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.network(
+                      report.evidenceImage!.startsWith('http')
+                          ? report.evidenceImage!
+                          : '${ApiConfig.baseUrl.replaceAll('/api', '')}${report.evidenceImage}',
+                      height: 200,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      errorBuilder: (context, error, stackTrace) =>
+                          Container(height: 200, color: Colors.grey[200], child: const Icon(Icons.broken_image)),
+                    ),
+                  ),
+                ],
+
                 const SizedBox(height: 24),
 
                 // Action Button

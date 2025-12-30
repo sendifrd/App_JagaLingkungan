@@ -27,8 +27,13 @@ class _CompletedTasksScreenState extends State<CompletedTasksScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text("Tugas Selesai Bulan Ini"),
+        title: const Text(
+          "Tugas Selesai Bulan Ini",
+          style: TextStyle(
+              color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+        ),
         backgroundColor: Colors.green,
+        foregroundColor: Colors.white,
         elevation: 0,
       ),
       body: Consumer<ReportProvider>(

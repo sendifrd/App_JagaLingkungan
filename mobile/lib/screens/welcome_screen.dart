@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../providers/auth_provider.dart';
 
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
@@ -39,6 +41,25 @@ class _WelcomeScreenState extends State<WelcomeScreen>
     );
 
     _controller.forward();
+
+    // Check for auto login
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      Provider.of<AuthProvider>(context, listen: false)
+          .tryAutoLogin()
+          .then((success) {
+        if (success) {
+          final role =
+              Provider.of<AuthProvider>(context, listen: false).user?.role;
+          if (role == 'admin') {
+            Navigator.pushReplacementNamed(context, '/home-admin');
+          } else if (role == 'officer') {
+            Navigator.pushReplacementNamed(context, '/home-officer');
+          } else {
+            Navigator.pushReplacementNamed(context, '/home');
+          }
+        }
+      });
+    });
   }
 
   @override

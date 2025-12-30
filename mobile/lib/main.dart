@@ -54,9 +54,9 @@ class MyApp extends StatelessWidget {
           ),
           elevatedButtonTheme: ElevatedButtonThemeData(
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF81C784), // Buton color
+              backgroundColor: const Color(0xFF2E7D32),
               foregroundColor: Colors.white,
-              elevation: 0,
+              elevation: 2,
               shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(30)),
               padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),

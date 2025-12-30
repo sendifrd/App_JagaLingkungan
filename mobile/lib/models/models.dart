@@ -28,6 +28,8 @@ class Report {
   final String title;
   final String description;
   final String locationAddress;
+  final double? latitude;
+  final double? longitude;
   final String category;
   final String status;
   final int progress;
@@ -36,12 +38,15 @@ class Report {
   final String? evidenceImage;
   final User? user;
   final User? officer;
+  final DateTime? createdAt;
 
   Report({
     required this.id,
     required this.title,
     required this.description,
     required this.locationAddress,
+    this.latitude,
+    this.longitude,
     required this.category,
     required this.status,
     this.progress = 0,
@@ -50,14 +55,24 @@ class Report {
     this.evidenceImage,
     this.user,
     this.officer,
+    this.createdAt,
   });
 
   factory Report.fromJson(Map<String, dynamic> json) {
+    DateTime? parsedDate;
+    if (json['CreatedAt'] != null) {
+      try {
+        parsedDate = DateTime.parse(json['CreatedAt']);
+      } catch (_) {}
+    }
+    
     return Report(
       id: json['ID'] ?? 0,
       title: json['title'] ?? '',
       description: json['description'] ?? '',
       locationAddress: json['location_address'] ?? 'Unknown',
+      latitude: (json['latitude'] as num?)?.toDouble(),
+      longitude: (json['longitude'] as num?)?.toDouble(),
       category: json['category'] ?? 'General',
       status: json['status'] ?? 'Pending',
       progress: json['progress'] ?? 0,
@@ -66,6 +81,7 @@ class Report {
       evidenceImage: json['evidence_image'],
       user: json['user'] != null ? User.fromJson(json['user']) : null,
       officer: json['officer'] != null ? User.fromJson(json['officer']) : null,
+      createdAt: parsedDate,
     );
   }
 }

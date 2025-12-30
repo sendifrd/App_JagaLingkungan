@@ -19,12 +19,17 @@ class _MapScreenState extends State<MapScreen> {
   final LatLng _jakartaCenter = const LatLng(-6.2088, 106.8456);
 
   bool _isLoading = true;
+  bool _legendExpanded = true;
   List<Report> _reports = [];
   Set<String> _selectedCategories = {
     'Sampah',
     'Polusi',
     'Kerusakan',
-    'Jalan Rusak'
+    'Jalan Rusak',
+    'Jalan Berlubang',
+    'Banjir',
+    'Pohon Tumbang',
+    'Vandalisme',
   };
 
   @override
@@ -119,26 +124,8 @@ class _MapScreenState extends State<MapScreen> {
                             userAgentPackageName: 'com.jagalingkungan.app',
                           ),
                           MarkerLayer(
-                            markers: _filteredReports.map((report) {
-                              // Parse coordinates from location_address or use default
-                              LatLng position = _jakartaCenter;
-                              try {
-                                if (report.locationAddress.contains(',')) {
-                                  final parts =
-                                      report.locationAddress.split(',');
-                                  if (parts.length >= 2) {
-                                    final lat =
-                                        double.tryParse(parts[0].trim());
-                                    final lng =
-                                        double.tryParse(parts[1].trim());
-                                    if (lat != null && lng != null) {
-                                      position = LatLng(lat, lng);
-                                    }
-                                  }
-                                }
-                              } catch (e) {
-                                // Use default position if parsing fails
-                              }
+                            markers: _filteredReports.where((report) => report.latitude != null && report.longitude != null).map((report) {
+                              LatLng position = LatLng(report.latitude!, report.longitude!);
 
                               return Marker(
                                 point: position,
@@ -195,45 +182,57 @@ class _MapScreenState extends State<MapScreen> {
                         ),
                       ),
 
-                      // Legend
+                      // Collapsible Legend
                       Positioned(
                         bottom: 20,
                         left: 20,
-                        right: 20,
                         child: Card(
                           elevation: 4,
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Text(
-                                  'Legenda',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold,
+                          child: InkWell(
+                            onTap: () => setState(() => _legendExpanded = !_legendExpanded),
+                            borderRadius: BorderRadius.circular(12),
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Text(
+                                        'Legenda',
+                                        style: TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Icon(
+                                        _legendExpanded ? Icons.expand_less : Icons.expand_more,
+                                        size: 20,
+                                      ),
+                                    ],
                                   ),
-                                ),
-                                const SizedBox(height: 12),
-                                _buildLegendItem(
-                                    Icons.location_on, 'Sampah', Colors.orange),
-                                const SizedBox(height: 8),
-                                _buildLegendItem(
-                                    Icons.location_on, 'Polusi', Colors.red),
-                                const SizedBox(height: 8),
-                                _buildLegendItem(Icons.location_on, 'Kerusakan',
-                                    Colors.blue),
-                                const SizedBox(height: 8),
-                                _buildLegendItem(Icons.location_on,
-                                    'Jalan Rusak', Colors.brown),
-                                const SizedBox(height: 8),
-                                _buildLegendItem(
-                                    Icons.location_on, 'Lainnya', Colors.grey),
-                              ],
+                                  if (_legendExpanded) ...[
+                                    const SizedBox(height: 8),
+                                    _buildLegendItem(Icons.location_on, 'Sampah', Colors.orange),
+                                    const SizedBox(height: 4),
+                                    _buildLegendItem(Icons.location_on, 'Polusi', Colors.red),
+                                    const SizedBox(height: 4),
+                                    _buildLegendItem(Icons.location_on, 'Banjir', Colors.cyan),
+                                    const SizedBox(height: 4),
+                                    _buildLegendItem(Icons.location_on, 'Jalan', Colors.brown),
+                                    const SizedBox(height: 4),
+                                    _buildLegendItem(Icons.location_on, 'Pohon', Colors.green.shade700),
+                                    const SizedBox(height: 4),
+                                    _buildLegendItem(Icons.location_on, 'Vandalisme', Colors.purple),
+                                  ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -291,7 +290,7 @@ class _MapScreenState extends State<MapScreen> {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               const Text(
-                                'Riwayat Laporan Selesai',
+                                'Daftar Laporan',
                                 style: TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
@@ -303,15 +302,15 @@ class _MapScreenState extends State<MapScreen> {
                                   vertical: 6,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: Colors.green.shade100,
+                                  color: Colors.blue.shade100,
                                   borderRadius: BorderRadius.circular(20),
                                 ),
                                 child: Text(
-                                  '${_reports.where((r) => r.status == 'Selesai').length} Selesai',
+                                  '${_filteredReports.length} Laporan',
                                   style: TextStyle(
                                     fontSize: 12,
                                     fontWeight: FontWeight.bold,
-                                    color: Colors.green.shade800,
+                                    color: Colors.blue.shade800,
                                   ),
                                 ),
                               ),
@@ -319,7 +318,7 @@ class _MapScreenState extends State<MapScreen> {
                           ),
                         ),
                         Expanded(
-                          child: _buildCompletedReportsList(),
+                          child: _buildAllReportsList(),
                         ),
                       ],
                     ),
@@ -330,19 +329,18 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
-  Widget _buildCompletedReportsList() {
-    final completedReports =
-        _reports.where((r) => r.status == 'Selesai').toList();
+  Widget _buildAllReportsList() {
+    final allReports = _filteredReports;
 
-    if (completedReports.isEmpty) {
+    if (allReports.isEmpty) {
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.check_circle_outline, size: 48, color: Colors.grey[400]),
+            Icon(Icons.inbox_outlined, size: 48, color: Colors.grey[400]),
             const SizedBox(height: 8),
             Text(
-              'Belum ada laporan selesai',
+              'Belum ada laporan',
               style: TextStyle(color: Colors.grey[600]),
             ),
           ],
@@ -352,9 +350,9 @@ class _MapScreenState extends State<MapScreen> {
 
     return ListView.builder(
       padding: const EdgeInsets.symmetric(horizontal: 16),
-      itemCount: completedReports.length,
+      itemCount: allReports.length,
       itemBuilder: (context, index) {
-        final report = completedReports[index];
+        final report = allReports[index];
         return Container(
           margin: const EdgeInsets.only(bottom: 12),
           decoration: BoxDecoration(
@@ -380,8 +378,8 @@ class _MapScreenState extends State<MapScreen> {
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Icon(
-                Icons.check_circle,
-                color: Colors.green.shade700,
+                Icons.location_on,
+                color: _getCategoryColor(report.category),
                 size: 24,
               ),
             ),
